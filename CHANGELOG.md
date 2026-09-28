@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-09-29
+
+### 追加
+
+- セッション切れなどでセンサーの取得に失敗したとき、画面を自動でリロードして復帰を試みるようにした（上限3回。リロード待ちの間は取得もリロードも行わず待機する）
+
 ## [1.1.2] - 2026-09-22
 
 ### 修正
@@ -50,7 +56,8 @@
 - エアコンの電源・温度まわりのUIを縮小し、カード全体を俯瞰しやすくした
 - 「家のエアコン」「部屋の環境」の見出しと、センサーのラベル・電池残量表示を削除した
 
-[Unreleased]: https://github.com/huro3h/switchbot-remote/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/huro3h/switchbot-remote/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/huro3h/switchbot-remote/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/huro3h/switchbot-remote/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/huro3h/switchbot-remote/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/huro3h/switchbot-remote/compare/v1.0.1...v1.1.0

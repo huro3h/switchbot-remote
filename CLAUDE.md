@@ -81,6 +81,7 @@ npx wrangler secret put SENSOR_DEVICES
 - **更新**: カード右下に「更新」（手動再取得）と「自動更新」トグル、間隔プリセット（`SENSOR_INTERVALS` = 30秒/1分/5分。自動更新ONのときだけ表示）を置く。設定は `localStorage('sensor_auto')` に `{enabled, intervalSec}` で保存する
 - 自動更新は `setInterval` ではなく毎回 `setTimeout` を張り直す方式（`scheduleSensorAuto()`）。取得が遅れてもリクエストが重ならない
 - **タブが非表示・非アクティブの間は停止**（`visibilitychange` で `stopSensorAuto()`）、復帰時に即座に再取得してからタイマーを再開する。開きっぱなしでも API 呼び出しを消費しない
+- **取得失敗時の自動リロード**: セッション切れ（Cloudflare Access）で `/sensors` が失敗するとリロードで再認証が走るため、失敗時は `SENSOR_RELOAD_DELAY_MS`（1.5秒）後に `location.reload()` する。復帰しないまま繰り返さないよう上限は `SENSOR_RELOAD_MAX`（3回）で、回数は `sessionStorage('sensor_reload_count')` に持つ（リロードを挟んでも引き継ぎ、新しいタブでは0から。JSONが取得できた時点で0に戻す）。リロード待ちの間は `sensorReloading` が立ち、`initSensors()` / `scheduleSensorAuto()` / `refreshSensors()` はいずれも何もせず待機する（リロードが重ならないように）。上限に達したあとは告知トーストを1回だけ出す（`sensorReloadGaveUp`）。レスポンスがログイン画面のHTMLでも失敗と判定できるよう、JSONを読む前に `res.ok` を確認する
 - API 上限は 10,000回/日。`GET /sensors` はセンサー1台につき1リクエストを消費するため、30秒間隔×1台＝2,880回/日が目安（タブの数だけ倍増する）
 - デバイス一覧（`deviceId` の確認）は SwitchBot の `GET /v1.1/devices` で取得する。認証情報を含むためスクリプトはリポジトリに置かず、必要な都度ローカルで用意する
 
