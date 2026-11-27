@@ -1,7 +1,7 @@
 # switchbot-remote
 
 SwitchBot APIとCloudflare Workers/Accessを使ったエアコン・プラグ・照明Webリモコン。  
-GitHub認証付きのURLにアクセスするだけでスマホ・PCから自宅のエアコン・プラグ・照明を操作できる。1ページ内に「家のエアコン」「家のプラグ」「家の照明（赤外線）」のカードを縦に並べたシンプルな構成。
+GitHub認証付きのURLにアクセスするだけでスマホ・PCから自宅のエアコン・プラグ・照明を操作できる。1ページ内にエアコン・センサー（部屋の温湿度・CO2）・「家のプラグ」・「家の照明（赤外線）」のカードを縦に並べたシンプルな構成。エアコンには室温に合わせてプリセットを送る自動制御（ブラウザでページを開いている間だけ動く）がある。
 
 ---
 
@@ -114,8 +114,8 @@ sequenceDiagram
 
 - **風量はAPIドキュメント外の値が存在する**  
   公式ドキュメントの風量値は `1=auto, 2=low, 3=medium, 4=high` の4種だが、  
-  実機検証により `fanSpeed: 5` が存在し、最大風量として動作することを確認。  
-  アプリ上の表示は「自動・風量1・風量2・風量3・風量4」の5択。
+  実機では `fanSpeed: 5` も最大風量として動作する。  
+  アプリ上の表示は「自動・風量1・風量2・風量3・風量4」（`fanSpeed` 1〜5）の5択。
 
 - **送風モード（`mode: 4`）はPanasonic AC非対応**  
   APIに送信すると `failed to query command by mode: not match mode` エラーが返る。  
@@ -143,14 +143,16 @@ switchbot-remote/
 ├── src/
 │   └── index.ts          # Cloudflare Workers（API中継）
 ├── public/
-│   ├── index.html         # エアコン・プラグ・照明 共通の1ページUI（カードを縦に3枚並べる）
-│   ├── app.js              # エアコン 状態管理・API呼び出し
+│   ├── index.html         # エアコン・センサー・プラグ・照明 共通の1ページUI（カードを縦に4枚並べる）
+│   ├── app.js              # エアコン 状態管理・API呼び出し・プリセット管理
 │   ├── plug-app.js         # プラグ一覧取得・状態管理・API呼び出し
-│   └── ir-light-app.js     # 赤外線照明一覧取得・状態管理・API呼び出し
+│   ├── ir-light-app.js     # 赤外線照明一覧取得・状態管理・API呼び出し
+│   ├── sensor-app.js       # センサーの計測値取得・表示（読み取り専用）
+│   └── auto-app.js         # 室温連動の自動制御（閾値判定 → プリセット送信）
 └── wrangler.toml         # Cloudflare デプロイ設定
 ```
 
-`app.js` / `plug-app.js` / `ir-light-app.js` は同じページ内で読み込まれグローバルスコープを共有するため、関数名の衝突を避ける命名にしている（プラグ側は `setPlugPower` 等 `Plug` を含む名前、赤外線照明側は `setIrLightPower` 等 `IrLight` を含む名前）。読み込み順は `app.js` → `plug-app.js` → `ir-light-app.js` で固定（`showToast`/`renderButtons` の共有に依存するため）。
+`app.js` / `plug-app.js` / `ir-light-app.js` / `sensor-app.js` / `auto-app.js` は同じページ内で読み込まれグローバルスコープを共有するため、関数名の衝突を避ける命名にしている（プラグ側は `setPlugPower` 等 `Plug` を含む名前、赤外線照明側は `setIrLightPower` 等 `IrLight` を含む名前、センサー側は `Sensor`、自動制御側は `Auto` を含む名前）。読み込み順は `app.js` → `plug-app.js` → `ir-light-app.js` → `sensor-app.js` → `auto-app.js` で固定（`showToast`/`renderButtons` の共有に依存するため）。
 
 ---
 
@@ -175,7 +177,7 @@ switchbot-remote/
 |---|---|---|
 | temperature | number | 16〜30（°C） |
 | mode | number | 1: 自動 / 2: 冷房 / 3: 除湿 / 4: 送風 / 5: 暖房 |
-| fanSpeed | number | 1: 自動 / 2: 弱 / 3: 中 / 4: 強 |
+| fanSpeed | number | 1: 自動 / 2〜5: 風量1〜4（5 は公式ドキュメント外の最大風量） |
 | power | string | `"on"` / `"off"` |
 
 **レスポンス例**
@@ -216,6 +218,18 @@ switchbot-remote/
 
 ```json
 { "statusCode": 100, "body": {}, "message": "success" }
+```
+
+### `GET /sensors`
+
+`SENSOR_DEVICES` に登録したセンサーの計測値を返す（`deviceId` はレスポンスに含まれない）。Worker がセンサーごとに SwitchBot API の `GET /v1.1/devices/{deviceId}/status` を呼び出す。取得できなかった値は `null` になる。`SENSOR_DEVICES` が未設定なら空配列を返す。
+
+**レスポンス例**
+
+```json
+[
+  { "id": "living_meter", "label": "リビング", "temperature": 26.5, "humidity": 55, "co2": 820, "battery": 100 }
+]
 ```
 
 ### `GET /ir-lights`
@@ -272,10 +286,11 @@ npx wrangler secret put SWITCHBOT_SECRET
 npx wrangler secret put AC_DEVICE_ID
 npx wrangler secret put PLUG_DEVICES   # JSON文字列。例は .env.example を参照
 npx wrangler secret put IR_LIGHTS      # JSON文字列。例は .env.example を参照
+npx wrangler secret put SENSOR_DEVICES # JSON文字列（任意）。形式は PLUG_DEVICES と同じ
 npx wrangler deploy
 ```
 
-`PLUG_DEVICES` / `IR_LIGHTS` に設定する `deviceId` は SwitchBot API の `GET /v1.1/devices`（要HMAC署名）を叩けば一覧取得できる（プラグ等の物理デバイスは `body.deviceList`、赤外線リモコンは `body.infraredRemoteList` に含まれる）。デバイス一覧確認用のスクリプトはリポジトリには含めず、必要な時にローカル環境限定でその都度用意する運用とする（認証情報をリポジトリに残さないため）。
+`PLUG_DEVICES` / `IR_LIGHTS` / `SENSOR_DEVICES` に設定する `deviceId` は SwitchBot API の `GET /v1.1/devices`（要HMAC署名）を叩けば一覧取得できる（プラグ等の物理デバイスは `body.deviceList`、赤外線リモコンは `body.infraredRemoteList` に含まれる）。デバイス一覧確認用のスクリプトはリポジトリには含めず、必要な時にローカル環境限定でその都度用意する運用とする（認証情報をリポジトリに残さないため）。
 
 ### 2. Cloudflare Access 設定
 

@@ -2,7 +2,6 @@ const WORKER_URL = '/command';
 const TEMP_MIN = 16, TEMP_MAX = 30;
 
 const DEFAULT_STATE = { power: 'on', temperature: 26, mode: 2, fanSpeed: 1 };
-// プリセットは「温度 + 風量」の組み合わせ。モードはプリセットに含めず、送信時に画面で選択中の値を使う
 const MODE_LABELS = { 1: '自動', 2: '冷房', 3: '除湿', 4: '送風', 5: '暖房' };
 const DEFAULT_PRESETS = [
   { temperature: 18, fanSpeed: 1 },
@@ -24,7 +23,6 @@ function fanLabel(fanSpeed) {
   return opt ? opt.label : '自動';
 }
 
-// 旧形式（数値のみの配列）で保存されたプリセットも読めるように正規化する
 function normalizePreset(preset, index) {
   const fallback = DEFAULT_PRESETS[index] || DEFAULT_PRESETS[0];
   const raw = typeof preset === 'number' ? { temperature: preset } : (preset || {});
@@ -34,8 +32,6 @@ function normalizePreset(preset, index) {
 }
 
 let state = { ...DEFAULT_STATE, ...JSON.parse(localStorage.getItem('ac_state') || '{}') };
-// 保存済みの数がDEFAULT_PRESETSより少なくても（プリセットを4→5に増やした場合など）、
-// 足りない分はデフォルトで補い、常に DEFAULT_PRESETS と同じ数に揃える
 const storedPresets = JSON.parse(localStorage.getItem('ac_presets') || 'null');
 let presets = DEFAULT_PRESETS.map((fallback, i) => normalizePreset(storedPresets?.[i] ?? fallback, i));
 
@@ -48,7 +44,6 @@ function savePresets() {
 }
 
 function buildPresetUI() {
-  // セット用ボタン行
   const btnRow = document.getElementById('presetBtnRow');
   btnRow.innerHTML = '';
   presets.forEach((preset, i) => {
@@ -70,7 +65,6 @@ function buildPresetUI() {
     btnRow.appendChild(btn);
   });
 
-  // 編集エリア内の入力欄（プリセットごとに1行）
   const inner = document.getElementById('presetEditInner');
   inner.innerHTML = '';
   presets.forEach((preset, i) => {
@@ -137,7 +131,6 @@ function saveAndClosePresets() {
   savePresets();
   buildPresetUI();
   renderUI();
-  // 自動制御のプリセット選択肢も作り直す（auto-app.js は後から読み込まれる）
   if (typeof renderAutoControl === 'function') renderAutoControl();
 
   const area = document.getElementById('presetEditArea');
@@ -145,7 +138,6 @@ function saveAndClosePresets() {
   document.getElementById('presetEditToggle').textContent = '編集';
 }
 
-// プリセット適用時も mode は画面で現在選択中の値（state.mode）をそのまま送信する
 function applyPreset(index) {
   state.temperature = presets[index].temperature;
   state.fanSpeed = presets[index].fanSpeed;
@@ -175,7 +167,6 @@ function renderUI() {
     btn.classList.toggle('active', [1, 2, 3, 4, 5][i] === state.fanSpeed);
   });
 
-  // 自動制御は電源ONのときだけ動くため、状態表示を追従させる（auto-app.js は後から読み込まれる）
   if (typeof renderAutoControl === 'function') renderAutoControl();
 }
 
@@ -226,7 +217,7 @@ function setMode(mode) {
   state.mode = mode;
   renderUI();
   sendCommand();
-  toggleModeEdit(); // 選んだら閉じる（頻繁に変えるものではないため）
+  toggleModeEdit();
 }
 
 function setFan(fan) {

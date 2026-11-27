@@ -1,4 +1,3 @@
-// 自動更新の間隔プリセット（秒）。30秒でも1日2,880回で、API上限10,000回/日には収まる
 const SENSOR_INTERVALS = [
   { value: 30, label: '30秒' },
   { value: 60, label: '1分' },
@@ -6,7 +5,6 @@ const SENSOR_INTERVALS = [
 ];
 const SENSOR_AUTO_DEFAULT = { enabled: false, intervalSec: 60 };
 
-// CO2濃度の目安（ppm）: 1000未満＝良好 / 1500未満＝換気推奨 / それ以上＝要換気
 const CO2_WARN = 1000, CO2_BAD = 1500;
 
 let sensorAuto = { ...SENSOR_AUTO_DEFAULT, ...JSON.parse(localStorage.getItem('sensor_auto') || '{}') };
@@ -16,23 +14,18 @@ if (!SENSOR_INTERVALS.some((i) => i.value === sensorAuto.intervalSec)) {
 let sensorTimer = null;
 let sensorLastUpdated = null;
 
-// セッション切れ（Cloudflare Access）などで /sensors が失敗したときは、画面をリロードすると
-// 再認証が走って復帰できる。ただし復帰しないまま永遠にリロードを繰り返さないよう回数を制限し、
-// 回数は sessionStorage に持つ（リロードを挟んでも引き継ぐが、新しいタブでは0から数え直す）
 const SENSOR_RELOAD_MAX = 3;
-const SENSOR_RELOAD_DELAY_MS = 1500; // トーストを読めるだけの間を置いてからリロードする
-let sensorReloading = false; // リロード待ちの間は取得もリロードもしない
-let sensorReloadGaveUp = false; // 上限まで試した告知を、失敗のたびに繰り返さないため
+const SENSOR_RELOAD_DELAY_MS = 1500;
+let sensorReloading = false;
+let sensorReloadGaveUp = false;
 
-// タブが隠れている間はポーリングを止めるため、その事実をタイトルとバッジに出す
 const PAGE_TITLE = document.title;
 const SENSOR_PAUSE_NOTICE_MS = 6000;
 let sensorHiddenAt = null;
-let sensorPauseInfo = null; // 復帰直後だけ保持する { hiddenAt, ms }
+let sensorPauseInfo = null;
 let sensorPauseTimer = null;
 
 function renderPageTitle() {
-  // 止まっているものがあるときだけ印を付ける（自動更新OFFなら元から動いていない）
   document.title = document.hidden && sensorAuto.enabled ? '⏸ ' + PAGE_TITLE : PAGE_TITLE;
 }
 
@@ -53,9 +46,8 @@ function setSensorReloadCount(count) {
   else sessionStorage.setItem('sensor_reload_count', String(count));
 }
 
-// 取得失敗時にリロードで復帰を試みる。リロードを予約できたら true（呼び出し側はそこで打ち切る）
 function reloadAfterSensorFailure() {
-  if (sensorReloading) return true; // 既に予約済み。重ねてリロードせずそのまま待つ
+  if (sensorReloading) return true;
   const count = sensorReloadCount() + 1;
   if (count > SENSOR_RELOAD_MAX) {
     if (!sensorReloadGaveUp) {
@@ -66,7 +58,7 @@ function reloadAfterSensorFailure() {
   }
   sensorReloading = true;
   setSensorReloadCount(count);
-  stopSensorAuto(); // リロード待ちの間はポーリングも止める
+  stopSensorAuto();
   renderSensorUpdatedAt();
   showToast(`通信できません。再読み込みします（${count}/${SENSOR_RELOAD_MAX}）`, true);
   setTimeout(() => location.reload(), SENSOR_RELOAD_DELAY_MS);
@@ -121,7 +113,6 @@ function buildSensorMetric(value, unit, extraClass = '') {
   return metric;
 }
 
-// センサーが1台だけならラベルは自明なので出さない（複数台のときだけ表示する）
 function buildSensorRow(sensor, showLabel) {
   const row = document.createElement('div');
   row.className = 'sensor-row';
@@ -143,17 +134,15 @@ function buildSensorRow(sensor, showLabel) {
   return row;
 }
 
-// センサーは読み取り専用。取得できなければカードごと隠す（未登録時にsecret未設定でも崩れないように）
 async function initSensors(showErrorToast = false) {
-  if (sensorReloading) return; // リロード待ちの間は待機させる
+  if (sensorReloading) return;
   const card = document.getElementById('sensorCard');
   const list = document.getElementById('sensorList');
   try {
     const res = await fetch('/sensors');
-    // セッション切れだとログイン画面のHTMLやリダイレクトが返るため、JSONを読む前に確かめる
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const sensors = await res.json();
-    setSensorReloadCount(0); // JSONが返った＝認証も通っている。リロード回数を数え直す
+    setSensorReloadCount(0);
     sensorReloadGaveUp = false;
     if (sensors.length === 0) {
       card.hidden = true;
@@ -164,7 +153,6 @@ async function initSensors(showErrorToast = false) {
     sensorLastUpdated = new Date();
     renderSensorUpdatedAt();
     card.hidden = false;
-    // 室温連動の自動制御（auto-app.js）。読み込み順の都合で存在チェックしてから呼ぶ
     if (typeof onSensorsUpdated === 'function') onSensorsUpdated(sensors);
   } catch {
     if (reloadAfterSensorFailure()) return;
@@ -203,7 +191,6 @@ function buildSensorIntervals() {
 function renderSensorControls() {
   renderSensorUpdatedAt();
   renderPageTitle();
-  // 自動制御（auto-app.js）の稼働状態表示もセンサーの自動更新に依存する
   if (typeof renderAutoControl === 'function') renderAutoControl();
   document.getElementById('sensorAutoBtn').classList.toggle('active', sensorAuto.enabled);
   document.getElementById('sensorIntervalGroup').hidden = !sensorAuto.enabled;
@@ -219,7 +206,6 @@ function stopSensorAuto() {
   sensorTimer = null;
 }
 
-// setInterval ではなく毎回タイマーを張り直して、取得が遅れてもリクエストが重ならないようにする
 function scheduleSensorAuto() {
   stopSensorAuto();
   if (!sensorAuto.enabled || document.hidden || sensorReloading) return;
@@ -248,7 +234,6 @@ function renderAutoControlIfPresent() {
   if (typeof renderAutoControl === 'function') renderAutoControl();
 }
 
-// タブが非表示・非アクティブの間は止め、戻ってきたら即座に取り直す（古い値を見せないため）
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     sensorHiddenAt = Date.now();
@@ -258,7 +243,6 @@ document.addEventListener('visibilitychange', () => {
     return;
   }
 
-  // 隠れている間はバッジを見られないので、復帰直後だけ「停止していた」ことを残す
   if (sensorHiddenAt && sensorAuto.enabled) {
     sensorPauseInfo = { hiddenAt: sensorHiddenAt, ms: Date.now() - sensorHiddenAt };
     clearTimeout(sensorPauseTimer);

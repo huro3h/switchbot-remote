@@ -45,7 +45,6 @@
       margin-bottom: 24px;
     }
 
-    /* 電源 */
     .power-row {
       display: flex;
       justify-content: center;
@@ -81,7 +80,6 @@
 
     .power-btn:active { opacity: 0.75; }
 
-    /* 温度 */
     .temp-section {
       display: flex;
       align-items: center;
@@ -125,14 +123,12 @@
       transform: scale(0.92);
     }
 
-    /* エアコンの −/＋ だけ小さくする（照明の明るさボタンは .temp-btn のまま） */
     .temp-section .temp-btn {
       width: 42px;
       height: 42px;
       font-size: 20px;
     }
 
-    /* セクションラベル行（ラベル＋右端ボタン） */
     .section-header {
       display: flex;
       align-items: center;
@@ -160,7 +156,6 @@
 
     .edit-toggle-btn:hover { background: #e3f2fd; }
 
-    /* プリセットボタン行 */
     .preset-btn-row {
       display: flex;
       gap: 6px;
@@ -205,7 +200,6 @@
 
     .preset-tap-btn:active { opacity: 0.7; }
 
-    /* アコーディオン編集エリア */
     .preset-edit-area {
       overflow: hidden;
       max-height: 0;
@@ -284,7 +278,6 @@
 
     .preset-edit-input:focus { border-color: #1976d2; }
 
-    /* 完了ボタン行 */
     .preset-done-row {
       display: flex;
       justify-content: flex-end;
@@ -305,7 +298,6 @@
 
     .preset-done-btn:active { background: #1565c0; }
 
-    /* モード・風量ボタン群 */
     .btn-group {
       display: flex;
       gap: 8px;
@@ -343,7 +335,6 @@
       cursor: not-allowed;
     }
 
-    /* 自動制御（室温連動） */
     .auto-control-body {
       display: flex;
       flex-direction: column;
@@ -460,7 +451,6 @@
 
     .auto-fix-btn:active { opacity: 0.8; }
 
-    /* センサーカードの「更新中」表示 */
     .sensor-live {
       display: inline-flex;
       align-items: center;
@@ -478,7 +468,6 @@
 
     .auto-note .warn { color: #ef6c00; }
 
-    /* アイコンボタン（センサーの手動更新） */
     .icon-btn {
       display: inline-flex;
       align-items: center;
@@ -505,7 +494,6 @@
       to { transform: rotate(360deg); }
     }
 
-    /* トグルスイッチ（自動制御のON/OFF） */
     .switch {
       position: relative;
       width: 44px;
@@ -536,7 +524,6 @@
 
     .switch.on::after { transform: translateX(18px); }
 
-    /* センサー（室温・湿度・CO2） */
     #sensorList {
       display: flex;
       flex-direction: column;
@@ -583,7 +570,6 @@
       color: #aaa;
     }
 
-    /* 「30秒ごとに更新中」が入ると1行に収まらないので、その場合だけ操作系を次の行へ送る */
     .sensor-footer {
       display: flex;
       align-items: center;
@@ -611,7 +597,6 @@
       gap: 4px;
     }
 
-    /* display: flex を指定した要素は hidden 属性が効かないため明示的に消す */
     .sensor-interval-group[hidden] { display: none; }
 
     .interval-btn {
@@ -639,7 +624,6 @@
       font-weight: 600;
     }
 
-    /* プラグ一覧 */
     #plugList {
       display: flex;
       flex-direction: column;
@@ -673,7 +657,6 @@
       font-size: 15px;
     }
 
-    /* 赤外線照明一覧 */
     #irLightList {
       display: flex;
       flex-direction: column;
@@ -701,7 +684,6 @@
       text-align: center;
     }
 
-    /* バージョン表示（package.json の version と揃える） */
     .app-version {
       font-size: 11px;
       color: #b6bec7;
@@ -709,7 +691,6 @@
       letter-spacing: 0.03em;
     }
 
-    /* トースト通知 */
     #toast {
       position: fixed;
       bottom: 32px;
@@ -737,13 +718,11 @@
 <body>
   <div class="page">
     <div class="remote">
-      <!-- 電源 -->
       <div class="power-row">
         <button class="power-btn off" id="powerOffBtn" onclick="setPower('off')">OFF</button>
         <button class="power-btn on" id="powerOnBtn" onclick="setPower('on')">ON</button>
       </div>
 
-      <!-- 温度 -->
       <div class="temp-section">
         <button class="temp-btn" onclick="changeTemp(-1)">−</button>
         <div class="temp-display">
@@ -753,7 +732,6 @@
         <button class="temp-btn" onclick="changeTemp(+1)">＋</button>
       </div>
 
-      <!-- プリセット温度 -->
       <div class="section-header">
         <span class="section-label">プリセット（温度・風量）</span>
         <button class="edit-toggle-btn" id="presetEditToggle" onclick="togglePresetEdit()">編集</button>
@@ -766,7 +744,6 @@
         </div>
       </div>
 
-      <!-- モード（普段はテキスト表示、変更するときだけボタンを開く） -->
       <div class="section-header" style="margin-bottom: 10px;">
         <span class="section-label" id="modeLabel">モード</span>
         <button class="edit-toggle-btn" id="modeEditToggle" onclick="toggleModeEdit()">変更</button>
@@ -779,7 +756,6 @@
         <button disabled title="このエアコンでは非対応">送風</button>
       </div>
 
-      <!-- 風量 -->
       <div class="section-header" style="margin-bottom: 10px;">
         <span class="section-label">風量</span>
       </div>
@@ -791,7 +767,6 @@
         <button onclick="setFan(5)">風量4</button>
       </div>
 
-      <!-- 自動制御（室温連動） -->
       <div class="section-header">
         <span class="section-label">自動制御（室温連動）</span>
         <button class="switch" id="autoControlToggle" onclick="toggleAutoControl()" aria-label="自動制御"></button>

@@ -1,4 +1,3 @@
-// バージョンは package.json を唯一の正とし、配信時に HTML へ埋め込む（二重管理を避けるため）
 import pkg from '../package.json';
 
 const SWITCHBOT_API_BASE = 'https://api.switch-bot.com';
@@ -12,11 +11,8 @@ export interface Env {
   SWITCHBOT_TOKEN: string;
   SWITCHBOT_SECRET: string;
   AC_DEVICE_ID: string;
-  // JSON文字列: { "id": { "deviceId": "...", "label": "表示名" }, ... }
   PLUG_DEVICES: string;
-  // JSON文字列: { "id": { "deviceId": "...", "label": "表示名" }, ... }（赤外線リモコンの照明）
   IR_LIGHTS: string;
-  // JSON文字列: { "id": { "deviceId": "...", "label": "表示名" }, ... }（温湿度・CO2センサー。未設定可）
   SENSOR_DEVICES?: string;
   ASSETS: Fetcher;
 }
@@ -29,7 +25,6 @@ function getIrLights(env: Env): Record<string, DeviceEntry> {
   return JSON.parse(env.IR_LIGHTS);
 }
 
-// SENSOR_DEVICES はsecret未設定でもページ全体が落ちないよう、パース失敗時は空扱いにする
 function getSensorDevices(env: Env): Record<string, DeviceEntry> {
   if (!env.SENSOR_DEVICES) return {};
   try {
@@ -77,7 +72,6 @@ class VersionInjector {
   }
 }
 
-// #appVersion の中身にバージョンを流し込む。HTML以外のアセットはそのまま返す
 async function serveAsset(request: Request, env: Env): Promise<Response> {
   const res = await env.ASSETS.fetch(request);
   if (!(res.headers.get('content-type') ?? '').includes('text/html')) return res;
@@ -99,8 +93,6 @@ export default {
 
     const { pathname } = new URL(request.url);
 
-    // POST /command — エアコンへコマンド送信
-    // body: { temperature: number, mode: number, fanSpeed: number, power: "on"|"off" }
     if (pathname === '/command' && request.method === 'POST') {
       const { temperature, mode, fanSpeed, power } = await request.json<{
         temperature: number;
@@ -121,7 +113,6 @@ export default {
       return jsonResponse(await res.json());
     }
 
-    // GET /plugs — 登録済みプラグ一覧を、実際の電源状態付きで返す（deviceIdは非公開）
     if (pathname === '/plugs' && request.method === 'GET') {
       const plugs = await Promise.all(
         Object.entries(getPlugDevices(env)).map(async ([id, d]) => {
@@ -136,8 +127,6 @@ export default {
       return jsonResponse(plugs);
     }
 
-    // POST /plug-command — プラグへ電源コマンド送信
-    // body: { id: string, power: "on"|"off" }
     if (pathname === '/plug-command' && request.method === 'POST') {
       const { id, power } = await request.json<{ id: string; power: 'on' | 'off' }>();
 
@@ -158,8 +147,6 @@ export default {
       return jsonResponse(await res.json());
     }
 
-    // GET /sensors — 登録済みセンサーの計測値を返す（読み取り専用、deviceIdは非公開）
-    // 温湿度計Pro CO2（deviceType: MeterPro(CO2)）は temperature / humidity / CO2 / battery を返す
     if (pathname === '/sensors' && request.method === 'GET') {
       const sensors = await Promise.all(
         Object.entries(getSensorDevices(env)).map(async ([id, d]) => {
@@ -190,14 +177,11 @@ export default {
       return jsonResponse(sensors);
     }
 
-    // GET /ir-lights — 登録済み赤外線照明一覧（deviceIdは非公開、id/labelのみ返す）
     if (pathname === '/ir-lights' && request.method === 'GET') {
       const lights = Object.entries(getIrLights(env)).map(([id, d]) => ({ id, label: d.label }));
       return jsonResponse(lights);
     }
 
-    // POST /ir-light-command — 赤外線照明へコマンド送信
-    // body: { id: string, command: "turnOn"|"turnOff"|"brightnessUp"|"brightnessDown" }
     if (pathname === '/ir-light-command' && request.method === 'POST') {
       const { id, command } = await request.json<{ id: string; command: string }>();
 
